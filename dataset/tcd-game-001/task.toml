@@ -1,0 +1,35 @@
+schema_version = "1.4"
+artifacts = ["/app/output"]
+
+[task]
+name = "mistyrain520/tcd-game-001"
+version = "1.0.0"
+description = "Design test points for a configurable timed online-chest feature with four daily thresholds and server-authoritative reset rules."
+keywords = ["test-design", "test-points", "game", "online-chest", "quality-assurance"]
+[[task.authors]]
+name = "Mistyrain520"
+
+[metadata]
+category = "test-design"
+subcategory = "game-online-chest"
+difficulty = "medium"
+
+[verifier]
+timeout_sec = 600.0
+environment_mode = "separate"
+collect = []
+
+[verifier.env]
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+mcp_servers = []
+
+[environment.env]
+
+[solution.env]

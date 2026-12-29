@@ -1,0 +1,16 @@
+[project]
+name = "harbor-testdesign-evaluator"
+version = "0.1.0"
+description = "Deterministic scoring and LLM semantic matching for test-point design rubrics."
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+harbor-testdesign-evaluate = "harbor_testdesign_evaluator.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8.4.1"]
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14"]
+build-backend = "uv_build"

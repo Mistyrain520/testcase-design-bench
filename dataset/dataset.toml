@@ -1,0 +1,21 @@
+# Dataset manifest for mistyrain520/testcase-design-bench
+# Add tasks using: harbor dataset add <org>/<name>
+# Publish using: harbor publish
+
+[dataset]
+name = "mistyrain520/testcase-design-bench"
+version = "1.0.0"
+description = "A Harbor benchmark for evaluating test-management agents on requirement-driven test case design."
+keywords = []
+[[dataset.authors]]
+name = "Mistyrain520"
+
+
+[[tasks]]
+name = "mistyrain520/tcd-ecommerce-001"
+digest = "sha256:6e5310fb81fd277c5a822a7399ebbbe82be5e726cc791d702ec6531afc838f42"
+
+[[tasks]]
+name = "mistyrain520/tcd-game-001"
+digest = "sha256:9a57bbd0dc191369e1a30300746d25567289cffde878c2d568dbe362f8b826e6"
+

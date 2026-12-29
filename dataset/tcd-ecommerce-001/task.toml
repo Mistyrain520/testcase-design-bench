@@ -1,0 +1,35 @@
+schema_version = "1.4"
+artifacts = ["/app/output"]
+
+[task]
+name = "mistyrain520/tcd-ecommerce-001"
+version = "1.0.0"
+description = "Design traceable, executable test cases for an e-commerce checkout flow from a numbered product requirements document."
+keywords = ["test-design", "test-case-design", "ecommerce", "quality-assurance"]
+[[task.authors]]
+name = "Mistyrain520"
+
+[metadata]
+category = "test-design"
+subcategory = "ecommerce"
+difficulty = "medium"
+
+[verifier]
+timeout_sec = 600.0
+environment_mode = "separate"
+collect = []
+
+[verifier.env]
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 600.0
+os = "linux"
+mcp_servers = []
+
+[environment.env]
+
+[solution.env]
