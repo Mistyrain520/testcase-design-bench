@@ -1,0 +1,10 @@
+{
+  "name": "testcase-design-bench-tools",
+  "private": true,
+  "scripts": {
+    "check:mermaid": "node scripts/check_mermaid_syntax.mjs"
+  },
+  "devDependencies": {
+    "mermaid": "13.0.0"
+  }
+}

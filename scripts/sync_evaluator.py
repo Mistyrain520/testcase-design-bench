@@ -1,35 +1,14 @@
-"""Copy the shared evaluator package into a task's verifier directory."""
+"""Compatibility wrapper for ``uv run sync-evaluator``."""
 
 from __future__ import annotations
 
-import argparse
+import sys
 from pathlib import Path
-import shutil
-
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SOURCE = REPO_ROOT / "evaluator" / "src" / "harbor_testdesign_evaluator"
+sys.path.insert(0, str(REPO_ROOT / "src"))
 
-
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("task_tests_dir", type=Path)
-    args = parser.parse_args()
-
-    tests_dir = args.task_tests_dir.resolve()
-    if not (tests_dir / "test.sh").is_file():
-        raise SystemExit(f"Not a task verifier directory: {tests_dir}")
-    target = tests_dir / "vendor" / "harbor_testdesign_evaluator"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if target.exists():
-        shutil.rmtree(target)
-    shutil.copytree(
-        SOURCE,
-        target,
-        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
-    )
-    return 0
-
+from testcase_design_bench.sync_evaluator import main
 
 if __name__ == "__main__":
     raise SystemExit(main())

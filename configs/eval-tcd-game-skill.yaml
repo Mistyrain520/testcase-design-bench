@@ -1,0 +1,28 @@
+schema_version: 2
+
+jobs_dir: jobs
+n_samples: 1
+n_concurrent_trials: 1
+agent_setup_timeout_multiplier: 3
+
+environment:
+  type: docker
+
+agents:
+  - name: codex
+    model_name: deepseek-flash
+    base_url: https://api.deepseek.com
+    model_api_key_name: DEEPSEEK_API_KEY
+    model_api_format: openai_responses
+    skip_model_parsing: true
+    skills:
+      - skills/test-case-design
+
+tasks:
+  - path: dataset/tcd-game-001
+
+verifier:
+  env:
+    HARBOR_JUDGE_API_KEY: ${DEEPSEEK_API_KEY}
+    HARBOR_JUDGE_BASE_URL: https://api.deepseek.com
+    HARBOR_JUDGE_MODEL: deepseek-chat

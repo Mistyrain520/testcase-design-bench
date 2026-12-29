@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from .engine import evaluate_candidate
 from .judge import OpenAICompatibleJudge
@@ -16,6 +16,7 @@ from .models import (
     JudgeResponseError,
     Rubric,
     RubricError,
+    ScoreReport,
 )
 from .scoring import zero_report
 
@@ -30,6 +31,16 @@ def _write_json(path: Path, value: object) -> None:
         json.dumps(value, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+
+
+def _summary(report: ScoreReport) -> dict[str, int | float]:
+    return {
+        "score": report.score,
+        "earned_weight": report.earned_weight,
+        "max_weight": report.max_weight,
+        "matched_points": report.matched_points,
+        "total_points": report.total_points,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -51,20 +62,20 @@ def main(argv: list[str] | None = None) -> int:
         candidate = CandidateDocument.from_dict(_load_json(args.candidate))
     except (OSError, json.JSONDecodeError, CandidateInputError) as exc:
         report = zero_report(rubric, reason=f"Candidate input error: {exc}")
-        _write_json(args.output, report.scores)
+        _write_json(args.output, {"score": report.score})
         details = {
             "status": "candidate_error",
             "error": str(exc),
             "results": [
                 {
-                    "checkpoint_id": result.checkpoint_id,
-                    "status": result.status.value,
+                    "point_id": result.point_id,
+                    "matched": result.matched,
                     "evidence_ids": [],
                     "reason": result.reason,
                 }
                 for result in report.results
             ],
-            "scores": report.scores,
+            "summary": _summary(report),
         }
         if args.details_output:
             _write_json(args.details_output, details)
@@ -80,20 +91,20 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Judge infrastructure error: {exc}", file=sys.stderr)
         return 2
 
-    _write_json(args.output, evaluation.report.scores)
+    _write_json(args.output, {"score": evaluation.report.score})
     details = {
         "status": "evaluated",
         "judge_response": evaluation.raw_judge_response,
         "results": [
             {
-                "checkpoint_id": result.checkpoint_id,
-                "status": result.status.value,
+                "point_id": result.point_id,
+                "matched": result.matched,
                 "evidence_ids": list(result.evidence_ids),
                 "reason": result.reason,
             }
             for result in evaluation.report.results
         ],
-        "scores": evaluation.report.scores,
+        "summary": _summary(evaluation.report),
     }
     if args.details_output:
         _write_json(args.details_output, details)

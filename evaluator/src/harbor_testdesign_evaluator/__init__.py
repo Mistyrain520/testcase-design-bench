@@ -5,24 +5,24 @@ from .judge import JudgeClient, OpenAICompatibleJudge
 from .models import (
     CandidateDocument,
     CandidatePoint,
-    CheckpointStatus,
-    JudgeCheckpointResult,
+    JudgePointResult,
     Rubric,
     RubricPoint,
     ScoreReport,
 )
+from .rubric_mmd import parse_rubric_mmd
 from .scoring import score_results
 
 __all__ = [
     "CandidateDocument",
     "CandidatePoint",
-    "CheckpointStatus",
-    "JudgeCheckpointResult",
     "JudgeClient",
+    "JudgePointResult",
     "OpenAICompatibleJudge",
     "Rubric",
     "RubricPoint",
     "ScoreReport",
     "evaluate_candidate",
+    "parse_rubric_mmd",
     "score_results",
 ]

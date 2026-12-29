@@ -1,0 +1,36 @@
+[project]
+name = "testcase-design-bench"
+version = "0.1.0"
+description = "Harbor benchmark tooling for requirement-driven test design."
+requires-python = ">=3.12"
+dependencies = ["harbor-testdesign-evaluator"]
+
+[project.scripts]
+compile-rubric = "testcase_design_bench.rubric_cli:main"
+sync-evaluator = "testcase_design_bench.sync_evaluator:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=8.4.1",
+  "ruff>=0.15.17",
+  "ty>=0.0.49",
+]
+
+[tool.uv.workspace]
+members = ["evaluator"]
+
+[tool.uv.sources]
+harbor-testdesign-evaluator = { workspace = true }
+
+[tool.ruff]
+exclude = ["dataset/*/tests/vendor"]
+
+[tool.pytest.ini_options]
+testpaths = ["evaluator/tests", "tests"]
+
+[tool.ty.src]
+exclude = ["dataset"]
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14"]
+build-backend = "uv_build"

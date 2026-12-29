@@ -1,0 +1,9 @@
+schema_version: 2
+
+# Reuses the same host credential as codex-deepseek.yaml.
+# Never put the API key itself in this file.
+verifier:
+  env:
+    HARBOR_JUDGE_API_KEY: ${DEEPSEEK_API_KEY}
+    HARBOR_JUDGE_BASE_URL: https://api.deepseek.com
+    HARBOR_JUDGE_MODEL: deepseek-chat

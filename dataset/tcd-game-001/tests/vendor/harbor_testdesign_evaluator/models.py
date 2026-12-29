@@ -1,10 +1,8 @@
-"""Validated data models shared by the evaluator and CLI."""
+"""Validated data models shared by the evaluator and rubric compiler."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum
-import math
 from typing import Any
 
 
@@ -22,13 +20,6 @@ class JudgeResponseError(ValueError):
 
 class JudgeInfrastructureError(RuntimeError):
     """The judge service could not be called reliably."""
-
-
-class CheckpointStatus(str, Enum):
-    CORRECT = "correct"
-    PARTIAL = "partial"
-    WRONG = "wrong"
-    MISSING = "missing"
 
 
 @dataclass(frozen=True)
@@ -74,35 +65,38 @@ class CandidateDocument:
 @dataclass(frozen=True)
 class RubricPoint:
     id: str
-    title: str
-    description: str
-    weight: float = 1.0
-    critical: bool = False
+    path: tuple[str, ...]
+    scenario: str
+    expected: str | None
+    weight: int
 
     @classmethod
     def from_dict(cls, raw: Any) -> RubricPoint:
         if not isinstance(raw, dict):
             raise RubricError("Each rubric point must be an object")
         point_id = _required_rubric_text(raw.get("id"), "rubric point id")
-        title = _required_rubric_text(raw.get("title"), f"{point_id}.title")
-        description = _required_rubric_text(
-            raw.get("description"), f"{point_id}.description"
+        raw_path = raw.get("path")
+        if not isinstance(raw_path, list) or not raw_path:
+            raise RubricError(f"{point_id}.path must be a non-empty array")
+        path = tuple(
+            _required_rubric_text(item, f"{point_id}.path[{index}]")
+            for index, item in enumerate(raw_path)
         )
-        weight_raw = raw.get("weight", 1.0)
-        if isinstance(weight_raw, bool) or not isinstance(weight_raw, (int, float)):
-            raise RubricError(f"{point_id}.weight must be numeric")
-        weight = float(weight_raw)
-        if not math.isfinite(weight) or weight <= 0:
-            raise RubricError(f"{point_id}.weight must be a finite positive number")
-        critical = raw.get("critical", False)
-        if not isinstance(critical, bool):
-            raise RubricError(f"{point_id}.critical must be boolean")
+        scenario = _required_rubric_text(raw.get("scenario"), f"{point_id}.scenario")
+        raw_expected = raw.get("expected")
+        if raw_expected is None or raw_expected == "":
+            expected = None
+        else:
+            expected = _required_rubric_text(raw_expected, f"{point_id}.expected")
+        weight = raw.get("weight")
+        if isinstance(weight, bool) or not isinstance(weight, int) or weight <= 0:
+            raise RubricError(f"{point_id}.weight must be a positive integer")
         return cls(
             id=point_id,
-            title=title,
-            description=description,
+            path=path,
+            scenario=scenario,
+            expected=expected,
             weight=weight,
-            critical=critical,
         )
 
 
@@ -111,6 +105,7 @@ class Rubric:
     schema_version: str
     rubric_id: str
     title: str
+    max_weight: int
     points: tuple[RubricPoint, ...]
 
     @classmethod
@@ -120,53 +115,64 @@ class Rubric:
         version = _required_rubric_text(raw.get("schema_version"), "schema_version")
         if version != "1.0":
             raise RubricError(f"Unsupported rubric schema_version: {version!r}")
-        rubric_id = _required_rubric_text(raw.get("id"), "rubric id")
-        title = _required_rubric_text(raw.get("title"), "rubric title")
+        rubric_id = _required_rubric_text(raw.get("id"), "id")
+        title = _required_rubric_text(raw.get("title"), "title")
         raw_points = raw.get("points")
         if not isinstance(raw_points, list) or not raw_points:
             raise RubricError("'points' must be a non-empty array")
         points = tuple(RubricPoint.from_dict(item) for item in raw_points)
         ids = [point.id for point in points]
         if len(ids) != len(set(ids)):
-            raise RubricError("Rubric checkpoint ids must be unique")
+            raise RubricError("Rubric point ids must be unique")
+        criteria = [(point.scenario, point.expected) for point in points]
+        if len(criteria) != len(set(criteria)):
+            raise RubricError("Rubric points must have unique scenario/expected pairs")
+        calculated_max_weight = sum(point.weight for point in points)
+        max_weight = raw.get("max_weight")
+        if (
+            isinstance(max_weight, bool)
+            or not isinstance(max_weight, int)
+            or max_weight != calculated_max_weight
+        ):
+            raise RubricError(
+                f"max_weight must equal the sum of point weights "
+                f"({calculated_max_weight})"
+            )
         return cls(
             schema_version=version,
             rubric_id=rubric_id,
             title=title,
+            max_weight=max_weight,
             points=points,
         )
 
 
 @dataclass(frozen=True)
-class JudgeCheckpointResult:
-    checkpoint_id: str
-    status: CheckpointStatus
+class JudgePointResult:
+    point_id: str
+    matched: bool
     evidence_ids: tuple[str, ...]
     reason: str
 
     @classmethod
-    def from_dict(cls, raw: Any) -> JudgeCheckpointResult:
+    def from_dict(cls, raw: Any) -> JudgePointResult:
         if not isinstance(raw, dict):
-            raise JudgeResponseError("Each checkpoint result must be an object")
-        checkpoint_id = _required_judge_text(raw.get("checkpoint_id"), "checkpoint_id")
-        status_raw = _required_judge_text(raw.get("status"), "status")
-        try:
-            status = CheckpointStatus(status_raw)
-        except ValueError as exc:
-            raise JudgeResponseError(
-                f"Unsupported checkpoint status for {checkpoint_id}: {status_raw!r}"
-            ) from exc
+            raise JudgeResponseError("Each judge result must be an object")
+        point_id = _required_judge_text(raw.get("point_id"), "point_id")
+        matched = raw.get("matched")
+        if not isinstance(matched, bool):
+            raise JudgeResponseError(f"{point_id}.matched must be boolean")
         evidence_raw = raw.get("evidence_ids", [])
         if not isinstance(evidence_raw, list) or not all(
             isinstance(item, str) and item.strip() for item in evidence_raw
         ):
             raise JudgeResponseError(
-                f"{checkpoint_id}.evidence_ids must be an array of non-empty strings"
+                f"{point_id}.evidence_ids must be an array of non-empty strings"
             )
-        reason = _required_judge_text(raw.get("reason"), f"{checkpoint_id}.reason")
+        reason = _required_judge_text(raw.get("reason"), f"{point_id}.reason")
         return cls(
-            checkpoint_id=checkpoint_id,
-            status=status,
+            point_id=point_id,
+            matched=matched,
             evidence_ids=tuple(item.strip() for item in evidence_raw),
             reason=reason,
         )
@@ -174,8 +180,12 @@ class JudgeCheckpointResult:
 
 @dataclass(frozen=True)
 class ScoreReport:
-    scores: dict[str, float | int]
-    results: tuple[JudgeCheckpointResult, ...]
+    score: float
+    earned_weight: int
+    max_weight: int
+    matched_points: int
+    total_points: int
+    results: tuple[JudgePointResult, ...]
 
 
 def _required_candidate_text(value: Any, label: str) -> str:

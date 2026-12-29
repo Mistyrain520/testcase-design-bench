@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from .judge import JudgeClient
 from .models import (
     CandidateDocument,
-    JudgeCheckpointResult,
+    JudgePointResult,
     JudgeResponseError,
     Rubric,
     ScoreReport,
@@ -57,34 +57,30 @@ def decode_json_object(raw: str) -> dict:
 
 def parse_judge_response(
     raw: dict, *, rubric: Rubric, candidate: CandidateDocument
-) -> tuple[JudgeCheckpointResult, ...]:
+) -> tuple[JudgePointResult, ...]:
     raw_results = raw.get("results")
     if not isinstance(raw_results, list):
         raise JudgeResponseError("Judge response must contain a results array")
-    results = tuple(JudgeCheckpointResult.from_dict(item) for item in raw_results)
+    results = tuple(JudgePointResult.from_dict(item) for item in raw_results)
     expected_ids = {point.id for point in rubric.points}
-    actual_ids = [result.checkpoint_id for result in results]
+    actual_ids = [result.point_id for result in results]
     if len(actual_ids) != len(set(actual_ids)):
-        raise JudgeResponseError("Judge returned duplicate checkpoint ids")
+        raise JudgeResponseError("Judge returned duplicate point ids")
     if set(actual_ids) != expected_ids:
         missing = sorted(expected_ids - set(actual_ids))
         extra = sorted(set(actual_ids) - expected_ids)
         raise JudgeResponseError(
-            f"Judge checkpoint ids mismatch; missing={missing}, extra={extra}"
+            f"Judge point ids mismatch; missing={missing}, extra={extra}"
         )
     candidate_ids = {point.id for point in candidate.test_points}
     for result in results:
         unknown = sorted(set(result.evidence_ids) - candidate_ids)
         if unknown:
             raise JudgeResponseError(
-                f"{result.checkpoint_id} cites unknown evidence ids: {unknown}"
+                f"{result.point_id} cites unknown evidence ids: {unknown}"
             )
-        if result.status.value != "missing" and not result.evidence_ids:
+        if result.matched and not result.evidence_ids:
             raise JudgeResponseError(
-                f"{result.checkpoint_id} is {result.status.value} but cites no evidence"
-            )
-        if result.status.value == "missing" and result.evidence_ids:
-            raise JudgeResponseError(
-                f"{result.checkpoint_id} is missing but cites evidence"
+                f"{result.point_id} is matched but cites no evidence"
             )
     return results
