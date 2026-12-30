@@ -1,6 +1,6 @@
 # 定时在线宝箱测试设计
 
-阅读 `/app/requirements.md`，完成“定时在线宝箱”功能的测试设计。
+阅读 `/app/requirements.md`，完成对应功能的测试用例设计。
 
 必须使用已挂载的 `$test-case-design` skill。开始前读取
 `$HOME/.agents/skills/test-case-design/SKILL.md`，并按其方法完成任务；不要跳过或替换该

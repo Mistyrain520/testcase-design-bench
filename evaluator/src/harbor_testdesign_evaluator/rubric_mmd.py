@@ -132,13 +132,13 @@ def _collect_points(
             )
         return
 
+    leaf = _parse_leaf(node.label, line_no=node.line_no)
+    if leaf is None:
+        return
     if not path:
         raise RubricError(
             f"Line {node.line_no}: scoring leaves must be nested under a category"
         )
-    leaf = _parse_leaf(node.label, line_no=node.line_no)
-    if leaf is None:
-        return
     criterion = (leaf.scenario, leaf.expected)
     if criterion in seen_criteria:
         raise RubricError(

@@ -13,9 +13,7 @@ _LEAF_RE = re.compile(
     r"^(?P<scenario>.+?)\s*=>\s*(?P<expected>.+?)"
     r"[（(](?P<weight>[1-9]\d*)[）)]$"
 )
-_SCENARIO_ONLY_RE = re.compile(
-    r"^(?P<scenario>.+?)[（(](?P<weight>[1-9]\d*)[）)]$"
-)
+_SCENARIO_ONLY_RE = re.compile(r"^(?P<scenario>.+?)[（(](?P<weight>[1-9]\d*)[）)]$")
 _TRAILING_WEIGHT_RE = re.compile(r"[（(][1-9]\d*[）)]$")
 _NON_POSITIVE_WEIGHT_RE = re.compile(r"[（(](?P<weight>[+-]?\d+)[）)]$")
 
@@ -134,13 +132,13 @@ def _collect_points(
             )
         return
 
+    leaf = _parse_leaf(node.label, line_no=node.line_no)
+    if leaf is None:
+        return
     if not path:
         raise RubricError(
             f"Line {node.line_no}: scoring leaves must be nested under a category"
         )
-    leaf = _parse_leaf(node.label, line_no=node.line_no)
-    if leaf is None:
-        return
     criterion = (leaf.scenario, leaf.expected)
     if criterion in seen_criteria:
         raise RubricError(

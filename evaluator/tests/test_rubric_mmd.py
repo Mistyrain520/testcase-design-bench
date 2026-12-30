@@ -52,6 +52,23 @@ mindmap
     assert rubric.points[0].scenario == "Scenario with a score"
 
 
+def test_parse_rubric_mmd_ignores_note_directly_under_root() -> None:
+    rubric = parse_rubric_mmd(
+        """\
+%% rubric-id: root-note
+mindmap
+  root((Root))
+    Group
+      Scenario with a score(1)
+    Out of scope for this version
+"""
+    )
+
+    assert rubric.max_weight == 1
+    assert len(rubric.points) == 1
+    assert rubric.points[0].path == ("Group",)
+
+
 def test_parse_rubric_mmd_rejects_expected_without_weight() -> None:
     with pytest.raises(RubricError, match="scenario => expected"):
         parse_rubric_mmd(

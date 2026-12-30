@@ -15,9 +15,7 @@ from harbor_testdesign_evaluator.rubric_mmd import parse_rubric_mmd
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DATASET_DIR = REPO_ROOT / "dataset"
 _RUBRIC_ID_RE = re.compile(r"^%%\s*rubric-id\s*:", re.MULTILINE)
-_HEADING_RE = re.compile(
-    r"^(?P<indent>[ \t]*)(?P<marks>#{1,6})[ \t]+(?P<text>.+?)\s*$"
-)
+_HEADING_RE = re.compile(r"^(?P<indent>[ \t]*)(?P<marks>#{1,6})[ \t]+(?P<text>.+?)\s*$")
 _LIST_ITEM_RE = re.compile(
     r"^(?P<indent>[ \t]*)(?:[-*+•·▪◦]|\d+[.)])[ \t]+(?P<text>.+?)\s*$"
 )

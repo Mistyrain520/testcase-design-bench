@@ -4,14 +4,14 @@ artifacts = ["/app/output"]
 [task]
 name = "mistyrain520/tcd-ecommerce-001"
 version = "1.0.0"
-description = "Design traceable, executable test cases for an e-commerce checkout flow from a numbered product requirements document."
-keywords = ["test-design", "test-case-design", "ecommerce", "quality-assurance"]
+description = "Design test points for a grouped shopping-cart page with selection, quantity, inventory, invalid-item, management, and empty-state behavior."
+keywords = ["test-design", "test-points", "ecommerce", "shopping-cart", "quality-assurance"]
 [[task.authors]]
 name = "Mistyrain520"
 
 [metadata]
 category = "test-design"
-subcategory = "ecommerce"
+subcategory = "ecommerce-shopping-cart"
 difficulty = "medium"
 
 [verifier]

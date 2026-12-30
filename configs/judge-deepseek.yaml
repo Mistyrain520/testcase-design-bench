@@ -6,4 +6,4 @@ verifier:
   env:
     HARBOR_JUDGE_API_KEY: ${DEEPSEEK_API_KEY}
     HARBOR_JUDGE_BASE_URL: https://api.deepseek.com
-    HARBOR_JUDGE_MODEL: deepseek-chat
+    HARBOR_JUDGE_MODEL: deepseek-flash

@@ -13,9 +13,9 @@ name = "Mistyrain520"
 
 [[tasks]]
 name = "mistyrain520/tcd-ecommerce-001"
-digest = "sha256:8f8db24d1d121dc0a9646504a21683533e3f851de53c5ee413ae4e9bdcf1fb20"
+digest = "sha256:009aaf1e51980e0190a3604b2f6ad0d6fd4dd99a7a4892e0af11a191ccd084b5"
 
 [[tasks]]
 name = "mistyrain520/tcd-game-001"
-digest = "sha256:26c5f5c91fc00b3db6e664817993bed699aa419f31e77ca2e049ac22f3b7680e"
+digest = "sha256:7d89ac3a1360bdcb2ec2b3d54910d491bea8fa5e0a867fb44ff7675841952798"
 
