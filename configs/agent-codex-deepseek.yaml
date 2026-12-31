@@ -1,0 +1,11 @@
+schema_version: 2
+
+agents:
+  - name: codex
+    model_name: deepseek-flash
+    base_url: https://api.deepseek.com
+    model_api_key_name: DEEPSEEK_API_KEY
+    model_api_format: openai_responses
+    skip_model_parsing: true
+    skills:
+      - skills/test-case-design

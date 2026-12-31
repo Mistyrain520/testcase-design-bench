@@ -1,177 +1,404 @@
 # TestDesignBench
 
-A Harbor benchmark for evaluating test-management agents on requirement-driven
-test case design.
+English | [简体中文](README.zh-CN.md)
 
-## Current suites
+## Overview
 
-- `mistyrain520/tcd-game-001`: test-point design for a configurable timed
-  online-chest feature with 5/10/30/60-minute thresholds and daily reset.
-- `mistyrain520/tcd-ecommerce-001`: test case design for an e-commerce checkout flow.
+TestDesignBench is a requirement-driven test design benchmark built on
+[Harbor](https://github.com/harbor-framework/harbor).
 
-## Repository layout
+It evaluates whether an Agent or a test design Skill can identify test scenarios,
+boundaries, exceptions, recovery, and client/server consistency issues from a product
+requirement document that is not 100% complete, and produce observable, decidable expected
+results.
+
+All tasks live under `dataset` and share the same evaluation process:
+
+1. Harbor passes the task's `instruction.md` content directly to the Agent as the task prompt.
+2. The Agent reads `/app/requirements.md` inside the container as instructed.
+3. The Agent writes `/app/output/test-points.json` as required by the task.
+4. The hidden grader reads `tests/rubric.json`.
+5. A LLM Judge decides whether each hidden rubric point is hit by the candidate test points.
+6. Deterministic code computes a score out of 100 from the matched weights.
+
+Outputs from different skills or agents may differ; after generation they are normalized
+into a standard format. Scoring does not require the Agent to use the same categorization,
+ordering, mind-map structure, or wording as the author. One test point can hit multiple
+rubric points; when the same rubric point is covered by multiple test points, its weight
+is counted only once.
+
+## How to run the evaluation
+
+### 1. Prepare the environment
+
+This guide assumes the repositories are placed side by side:
 
 ```text
-dataset/
-├── dataset.toml
-├── tcd-game-001/
-└── tcd-ecommerce-001/
+D:\github\
+├── harbor\                 # Harbor source repository
+└── testcase-design-bench\  # this repository
 ```
 
-Each task provides a requirement document inside the agent environment. The
-timed-chest task asks for a compact list of test points at:
+Prepare the following:
 
-```text
-/app/output/test-points.json
-```
+- Python 3.12+
+- [uv](https://docs.astral.sh/uv/)
+- Node.js and npm
+- a running Docker Desktop / Docker daemon
+- a DeepSeek API Key for the example configs; the Agent and Judge can also use other LLMs
 
-The timed-chest verifier uses `harbor-testdesign-evaluator`: an LLM judge marks
-each hidden rubric point as matched or unmatched, then deterministic code
-computes a weighted score out of 100. The e-commerce task still has the initial
-structural scaffold and needs its own rubric and verifier wiring.
-
-## Shared evaluator
+Enter this repository and install dependencies:
 
 ```powershell
+Set-Location "D:\github\testcase-design-bench"
+
 uv sync
-uv run pytest
-```
-
-Install the lightweight authoring tools once:
-
-```powershell
 npm ci
 ```
 
-Runtime Judge configuration:
+`npm ci` only installs the official Mermaid parser; the verifier at task runtime does not
+need Node.js.
 
-```text
-HARBOR_JUDGE_API_KEY
-HARBOR_JUDGE_BASE_URL
-HARBOR_JUDGE_MODEL
-```
+### Configure the Agent and Judge models
 
-The endpoint must expose OpenAI-compatible `POST /chat/completions`.
+The Agent and Judge are two independent configurations. They are not required to use the
+same model, the same provider, or the same API Key. The current examples simply point both
+to `DEEPSEEK_API_KEY` for convenience.
 
-`configs/judge-deepseek.yaml` provides the DeepSeek Judge configuration for a
-Harbor Job. It references `${DEEPSEEK_API_KEY}` from the host environment and
-does not store a literal credential:
+This repository uses two separate config files, and the task is specified at runtime:
+
+| Purpose | Config file |
+| --- | --- |
+| Agent, model, and mounted skill | `configs/agent-codex-deepseek.yaml` |
+| Judge model, endpoint, and credentials | `configs/judge-deepseek.yaml` |
+| Task to evaluate | specified at runtime via `-p dataset\<task>` |
+
+`configs/agent-codex-deepseek.yaml` configures the Codex Agent, model, endpoint, API Key
+environment variable, API format, and `skills/test-case-design`.
+
+`configs/judge-deepseek.yaml` only declares the Judge's `verifier.env`.
+
+The current Agent and Judge examples both reference `DEEPSEEK_API_KEY`, but that is just
+the current setup. Editing the Agent config lets you use other models or providers;
+editing the Judge config lets you use a different Judge model and credentials separately.
+
+The Judge endpoint must be compatible with OpenAI's `POST /chat/completions`. The Agent's
+model config must follow the field requirements of the corresponding Harbor Agent.
+
+To run the example configs in the current terminal, set:
 
 ```powershell
-uv run harbor run `
-  -c "D:\github\harbor\codex-deepseek.yaml" `
-  -c "D:\github\testcase-design-bench\configs\judge-deepseek.yaml" `
-  -p "D:\github\testcase-design-bench\dataset\tcd-game-001"
+$env:DEEPSEEK_API_KEY = "your DeepSeek API Key"
 ```
 
-The second `-c` file injects the Judge settings into the verifier environment,
-so separate `--ve HARBOR_JUDGE_*` arguments are no longer required. To use an
-independent Judge credential, set `HARBOR_JUDGE_API_KEY` in that host
-environment and replace the YAML reference with `${HARBOR_JUDGE_API_KEY}`.
+If the Agent and Judge use different credentials, change the environment variable names in
+their respective configs and set the corresponding variables in the terminal. Credentials
+only live in the current terminal environment; do not write them into repository files.
 
-Each task keeps its editable rubric source in `tests/rubric.mmd`. Categories may
-be nested to any depth. A terminal scoring leaf may specify both scenario and
-expected:
+### 2. Compile and check the hidden rubric
 
-```text
-scenario => expected(weight)
-```
-
-If no separate expected field is needed, omit `=>` and the whole leaf becomes
-the scenario-only criterion:
-
-```text
-scenario(weight)
-```
-
-Weights accept both ASCII and Chinese parentheses, for example `(5)` or
-`（5）`.
-
-`rubric.mmd` may be the raw indented outline copied from XMind, without a
-`mindmap` declaration, metadata comment, or explicit root node. The compiler
-adds those only in memory for official Mermaid syntax validation and never
-rewrites the source file. Complete Mermaid mindmap documents remain supported.
-It also normalizes common clipboard representations: Markdown headings,
-hyphen/star/plus/Unicode/numbered lists, task checkboxes, Tab or space
-indentation, and an outer Markdown code fence.
-
-For scenario-only criteria, the judge awards the weight when a candidate
-scenario matches. For two-part criteria, both scenario and expected must match.
-
-A terminal node without a scoring weight is treated as visible documentation:
-compilation succeeds, but the note is not written to `rubric.json` and cannot
-affect scoring.
-
-Regenerate one task's runtime rubric after editing its mindmap:
+After editing a task's `tests/rubric.mmd`, generate the corresponding `tests/rubric.json`
+with:
 
 ```powershell
 uv run compile-rubric tcd-game-001
+uv run compile-rubric tcd-ecommerce-001
 ```
 
-Compilation first checks Mermaid syntax with the official `mermaid` npm parser,
-then applies the rubric structure checks. Syntax errors are printed to stderr
-with line and column information, and no output file is written.
-
-The task argument also accepts the full name:
-
-```powershell
-uv run compile-rubric mistyrain520/tcd-game-001
-```
-
-Omit the task to compile every task under `dataset/` that has a
-`tests/rubric.mmd`; tasks without that file are skipped:
+Or compile all tasks that contain a `rubric.mmd` in one go:
 
 ```powershell
 uv run compile-rubric
 ```
 
-Verify all committed JSON files without rewriting them:
+Check that the committed JSON matches the MMD:
 
 ```powershell
 uv run compile-rubric --check
 ```
 
-After changing shared evaluator code, synchronize it into every task verifier:
+### 3. Run the evaluation
+
+First enter this repository in PowerShell:
+
+```powershell
+Set-Location "D:\github\testcase-design-bench"
+$env:DEEPSEEK_API_KEY = "your DeepSeek API Key"
+```
+
+Both approaches below use the same inputs, task, skill, and Judge config; they differ only
+in where the Harbor command runs from.
+
+#### Option A: Run with the local Harbor source repository
+
+This runs the locally cloned Harbor source directly, which suits developing and debugging
+Harbor or this benchmark:
+
+```powershell
+$Harbor = "D:\github\harbor"
+$Bench = "D:\github\testcase-design-bench"
+$Task = "tcd-game-001"  # or change to tcd-ecommerce-001
+
+# Run the game task
+uv run --project $Harbor harbor run `
+  -c "$Bench\configs\agent-codex-deepseek.yaml" `
+  -c "$Bench\configs\judge-deepseek.yaml" `
+  -p "$Bench\dataset\$Task" `
+  --job-name "$Task-smoke"
+```
+
+`uv run --project $Harbor harbor` uses the local `D:\github\harbor` source, not the
+Harbor CLI already installed on the system. To evaluate the ecommerce task, change `$Task`
+to `tcd-ecommerce-001`.
+
+To take multiple samples, add `-k`, for example:
+
+```powershell
+uv run --project $Harbor harbor run `
+  -c "$Bench\configs\agent-codex-deepseek.yaml" `
+  -c "$Bench\configs\judge-deepseek.yaml" `
+  -p "$Bench\dataset\tcd-ecommerce-001" `
+  -k 3 `
+  --job-name "tcd-ecommerce-001-k3"
+```
+
+#### Option B: Run with the official Harbor tool
+
+This installs the officially released Harbor CLI first; the command does not need to point
+at a local Harbor source repository.
+
+Install or upgrade the Harbor tool:
+
+```powershell
+uv tool install harbor
+# if already installed:
+uv tool upgrade harbor
+```
+
+Confirm the command comes from the official tool:
+
+```powershell
+harbor --version
+```
+
+Enter this repository and specify the Agent config, Judge config, and task directly:
+
+```powershell
+Set-Location "D:\github\testcase-design-bench"
+$Task = "tcd-game-001"  # or change to tcd-ecommerce-001
+
+harbor run `
+  -c "configs\agent-codex-deepseek.yaml" `
+  -c "configs\judge-deepseek.yaml" `
+  -p "dataset\$Task" `
+  --job-name "$Task-smoke"
+```
+
+You can likewise add `-k 3` for multiple samples. Both approaches require the current
+directory to be the root of this repository and the Docker daemon to be running.
+
+### 4. View the results
+
+Jobs are written to `jobs/<job-name>/` in this repository by default:
+
+```text
+jobs/<job-name>/
+├── result.json                  # Job summary, average score, errors, and token stats
+└── <task-name>__<suffix>/
+    ├── result.json              # result of a single Trial
+    ├── trial.log                # environment, Agent, and verification logs
+    ├── agent/
+    │   ├── codex.txt            # raw Codex event output
+    │   └── trajectory.json      # normalized execution trajectory
+    ├── artifacts/app/output/
+    │   └── test-points.json     # final Agent deliverable
+    └── verifier/
+        ├── reward.json          # final score
+        └── judge-details.json   # matched, evidence, and reasoning for each rubric point
+```
+
+To see the final score:
+
+```powershell
+Get-Content "jobs\<job-name>\<trial>\verifier\reward.json"
+```
+
+For example:
+
+```json
+{
+  "score": 55.26
+}
+```
+
+For scoring details, see `verifier\judge-details.json`; for the Agent's complete answer,
+see `artifacts\app\output\test-points.json`.
+
+## How to contribute a task
+
+### Contributing a task with an agent assistant
+
+The contribution workflow is actually simple: write `requirements.md`, draw the test
+points in XMind (optional), click the root node in XMind, Ctrl+C, then paste into
+`tests/rubric.mmd` (without XMind you need to write MMD by hand; an XMind mind map is
+recommended). Finally run `uv run compile-rubric <task-id>`, and you're done.
+
+- Tell your agent assistant to initialize your task by following existing tasks
+- In the task directory, describe your requirement in `requirements.md` (close to a real
+  requirement, similar to the kind of requirement documents you see at work; usually such
+  documents are not perfect)
+- Under `authoring/`, draw the mind map in XMind and write down the reference-answer test
+  points
+- Run `uv run compile-rubric <task-id>` to generate `tests/rubric.json`
+- Now you can have your agent assistant review your task and try running the verification
+
+### Task directory structure
+
+Put new tasks under `dataset/` with a unique name, for example
+`dataset/tcd-<domain>-<nnn>/`:
+
+```text
+dataset/<task-id>/
+├── README.md
+├── task.toml
+├── instruction.md
+├── environment/
+│   ├── Dockerfile
+│   ├── requirements.md
+│   └── images/                  # optional: UI images referenced by the requirement
+├── tests/
+│   ├── Dockerfile
+│   ├── evaluate.py
+│   ├── test.sh
+│   ├── rubric.mmd              # hand-edited hidden scoring rules
+│   ├── rubric.json             # generated from rubric.mmd
+│   └── vendor/                 # auto-synced evaluator
+├── authoring/                   # optional: XMind and other authoring sources
+└── solution/                    # optional: Oracle reference solution
+```
+
+### 1. Define the task
+
+In `task.toml`, fill in a unique task name, description, keywords, difficulty, timeouts,
+and environment settings. Each task should focus on a relatively independent business
+module; avoid putting an entire product flow into one task.
+
+### 2. Write the requirement and task instruction
+
+`environment/requirements.md` is the only product input the Agent can see. It should
+imitate a real requirement document; do not put test methods or hidden rubric points in it.
+
+If UI images are needed, put them in `environment/images/`, reference them by relative
+path in the requirement document, and copy them in the environment Dockerfile:
+
+```dockerfile
+COPY requirements.md /app/requirements.md
+COPY images /app/images
+```
+
+`instruction.md` is only responsible for:
+
+- specifying the input file.
+- requiring use of the `$test-case-design` skill.
+- specifying the output path `/app/output/test-points.json`.
+- specifying the JSON structure `id / scenario / expected`.
+
+Do not list the risk points to cover or test methods in `instruction.md`, otherwise it
+contaminates the Skill evaluation results.
+
+### 3. Write the hidden scoring rules
+
+Write hidden rules into `tests/rubric.mmd`. Categories can be nested arbitrarily; scoring
+leaves support:
+
+```text
+scenario => expected(weight)
+```
+
+or scenario only:
+
+```text
+scenario(weight)
+```
+
+Rules:
+
+- Both `(5)` and the full-width Chinese `（5）` are accepted.
+- A leaf without a weight is a note and is not written into `rubric.json`.
+- You can copy an indented outline from XMind and paste it directly.
+- Markdown headings, lists, numbering, checkboxes, Tab/space indentation, and code fences
+  are supported.
+- The compiler first checks syntax with the official Mermaid parser, then runs rubric
+  structure checks.
+
+Compile and check:
+
+```powershell
+uv run compile-rubric <task-id>
+uv run compile-rubric --check <task-id>
+```
+
+The original XMind file can be kept under `authoring/` as a design record; it is authoring
+material and does not enter the Agent or verifier container. The rules used at runtime are
+`tests/rubric.mmd` and the generated `tests/rubric.json`.
+
+### 4. Wire up the shared verifier
+
+Copy `tests/Dockerfile`, `tests/evaluate.py`, and `tests/test.sh` from an existing task:
+
+```dockerfile
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+COPY . /tests/
+```
+
+`test.sh` scores `/app/output/test-points.json` using `/tests/rubric.json` and writes:
+
+```text
+/logs/verifier/reward.json
+/logs/verifier/judge-details.json
+```
+
+If you modify the shared code under `evaluator/`, run:
 
 ```powershell
 uv run sync-evaluator
 ```
 
-## Evaluate the test-design skill
+This command syncs the canonical evaluator into every task's `tests/vendor/`. Do not edit
+vendor directories by hand.
 
-The reusable methodology lives in `skills/test-case-design/SKILL.md`. It is a
-general software test-design skill and does not prescribe a file name or output
-schema. The task instruction defines the required `test-points.json` contract
-and explicitly requires Codex to read and use `$test-case-design`.
-`configs/eval-tcd-game-skill.yaml` mounts that skill into the Agent container so
-the requirement cannot be satisfied accidentally without the skill.
+### 5. Update the dataset manifest
 
-From the TestDesignBench repository:
+After changing a task's content, update the content digest in `dataset/dataset.toml` with
+Harbor:
 
 ```powershell
-$env:PYTHONUTF8 = "1"
-$env:DEEPSEEK_API_KEY = "YOUR_DEEPSEEK_API_KEY"
-
-uv run --project "D:\github\harbor" harbor run `
-  -c "configs\eval-tcd-game-skill.yaml" `
-  --job-name tcd-game-001-with-skill
+uv run --project "D:\github\harbor" harbor sync `
+  "D:\github\testcase-design-bench\dataset"
 ```
 
-`--project` runs the Harbor source checkout directly while relative paths in
-the TestDesignBench config refer to this repository. The config mounts the
-skill, selects `dataset/tcd-game-001`, configures Codex, and injects the
-DeepSeek Judge settings. Add `-k 3` to measure variance across three samples.
-
-## Run locally
-
-From a Harbor source checkout:
+### 6. Pre-submission checks
 
 ```powershell
-uv run harbor run `
-  -p "D:\github\testcase-design-bench\dataset\tcd-game-001" `
-  -a codex `
-  -m "<provider/model>"
+uv run pytest
+uv run compile-rubric --check
+uv run ruff check .
+uv run ty check
 ```
 
-The same command works with the e-commerce task path. No API keys belong in this
-repository.
+Run at least one smoke test of the new task with a real model, and check:
+
+- Whether the Agent successfully read and used `$test-case-design`.
+- Whether `test-points.json` meets the structure requirements.
+- Whether the Judge returns results for every rubric point normally.
+- Whether there are obvious missed judgments, double counting, or rubric points that cannot
+  be derived from the requirement and professional experience.
+- Whether `reward.json` contains only a single `score` between 0 and 100.
+
+Do not commit API Keys, `.env`, `.venv/`, `node_modules/`, or `jobs/` to the repository.
